@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <title>TheHox - Client</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            box-sizing: border-box;
+            color: #f8fafc;
+        }
+
+        .container {
+            background: #1e293b;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 360px;
+            text-align: center;
+            border: 1px solid #334155;
+        }
+
+        h2 {
+            color: #38bdf8;
+            margin-top: 0;
+            margin-bottom: 25px;
+            font-weight: 600;
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #334155;
+            background-color: #0f172a;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 14px;
+            color: #fff;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus,
+        input[type="password"]:focus {
+            border-color: #38bdf8;
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #0284c7;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background-color: #0369a1;
+        }
+
+        /* ช่องลากวางไฟล์ (Dropzone) */
+        #drop-zone {
+            border: 2px dashed #38bdf8;
+            padding: 70px 20px;
+            border-radius: 12px;
+            background-color: #0f172a;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 25px;
+        }
+
+        #drop-zone.hover {
+            background-color: #1e293b;
+            border-color: #0ea5e9;
+            box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.2);
+        }
+
+        #status {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #94a3b8;
+            font-weight: 500;
+            word-break: break-all;
+            min-height: 40px;
+        }
+
+        /* คลาสสลับหน้าจอ */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="login-page" class="container">
+        <h2>TheHox Login</h2>
+        <input type="text" id="username" placeholder="ชื่อผู้ใช้ (Username)">
+        <input type="password" id="password" placeholder="รหัสผ่าน (Password)">
+        <button id="login-btn">เข้าสู่ระบบ</button>
+        <div id="login-status" style="color: #f87171; margin-top: 12px; font-size: 14px;"></div>
+    </div>
+
+    <div id="upload-page" class="container hidden">
+        <h2>ยินดีต้อนรับคุณ <span id="user-display" style="color:#38bdf8;"></span></h2>
+        <div id="drop-zone">
+            <p style="margin: 0; font-size: 16px; color: #38bdf8; font-weight: bold;">ลากไฟล์มาวางที่นี่เพื่อส่ง</p>
+            <p style="margin: 8px 0 0 0; font-size: 12px; color: #64748b;">รองรับ รูปภาพ, วิดีโอ, เอกสาร</p>
+        </div>
+        <div id="status">พร้อมรับไฟล์...</div>
+        <button id="logout-btn"
+            style="background-color: #334155; color: #cbd5e1; margin-top: 20px; font-size: 13px; padding: 8px;">ออกจากระบบ</button>
+    </div>
+
+    <script>
+        // ใช้ Localhost ยิงตรงหา Python ในเครื่อง
+        const SERVER_URL = "https://plaster-reimburse-heaving.ngrok-free.dev";
+        let savedToken = localStorage.getItem('thehox_api_key');
+        let savedUsername = localStorage.getItem('thehox_username');
+
+        const loginPage = document.getElementById('login-page');
+        const uploadPage = document.getElementById('upload-page');
+        const dropZone = document.getElementById('drop-zone');
+        const statusDiv = document.getElementById('status');
+        const loginStatus = document.getElementById('login-status'); // ใช้ตัวแปรนี้แสดงผลเออร์เรอร์
+
+        // ฟังก์ชันตรวจเช็กสถานะล็อกอินเพื่อเปลี่ยนหน้ากากแอป
+        function checkAuth() {
+            if (savedToken && savedUsername) {
+                loginPage.classList.add('hidden');
+                uploadPage.classList.remove('hidden');
+                document.getElementById('user-display').innerText = savedUsername;
+            } else {
+                loginPage.classList.remove('hidden');
+                uploadPage.classList.add('hidden');
+            }
+        }
+        checkAuth(); // รันตรวจสอบตั้งแต่เปิดแอป
+
+        // 🔘 ทำงานเมื่อกดปุ่ม ล็อกอิน
+        document.getElementById('login-btn').addEventListener('click', async () => {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+
+            if (!user || !pass) {
+                loginStatus.innerText = "กรุณากรอกข้อมูลให้ครบถ้วน";
+                return;
+            }
+
+            loginStatus.innerText = "กำลังตรวจสอบบัญชี...";
+
+            const formData = new FormData();
+            formData.append('username', user);
+            formData.append('password', pass);
+
+            try {
+                const response = await fetch(`${SERVER_URL}/api/login`, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'ngrok-skip-browser-warning': '69420' // เผื่อไว้กรณีกลับไปใช้ ngrok ในอนาคต
+                    }
+                });
+                const data = await response.json();
+
+                if (response.ok && data.status === "success") {
+                    // เซฟ Token และชื่อจำไว้ในเครื่อง
+                    localStorage.setItem('thehox_api_key', data.api_key);
+                    localStorage.setItem('thehox_username', user);
+                    savedToken = data.api_key;
+                    savedUsername = user;
+                    loginStatus.innerText = "";
+                    checkAuth(); // สลับหน้าจอ
+                } else {
+                    loginStatus.innerText = data.detail || "ข้อมูลไม่ถูกต้อง";
+                }
+            } catch (error) {
+                // 🛠️ แก้ไขบั๊กแครชตรงนี้แล้ว เปลี่ยนมาใช้ loginStatus
+                loginStatus.innerText = "เชื่อมต่อไม่ได้เพราะ: " + error.message;
+                console.error(error);
+            }
+        });
+
+        // 🔘 ทำงานเมื่อกดออกจากระบบ
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            localStorage.clear();
+            savedToken = null;
+            savedUsername = null;
+            statusDiv.innerText = "พร้อมรับไฟล์...";
+            checkAuth();
+        });
+
+        // ✋ ตัวควบคุมการตรวจจับเมาส์ลากไฟล์ (Drag & Drop UI)
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('hover'); });
+        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('hover'); });
+
+        dropZone.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('hover');
+
+            const file = e.dataTransfer.files[0];
+            if (!file) return;
+
+            statusDiv.innerHTML = `กำลังส่งไฟล์: <span style="color:#38bdf8;">${file.name}</span>...`;
+
+            const uploadData = new FormData();
+            uploadData.append('myfile', file);
+
+            try {
+                const response = await fetch(`${SERVER_URL}/api/upload`, {
+                    method: 'POST',
+                    body: uploadData,
+                    headers: {
+                        'Authorization': savedToken,
+                        'ngrok-skip-browser-warning': '69420'
+                    }
+                });
+                const result = await response.json();
+
+                if (response.ok && result.status === "success") {
+                    statusDiv.innerHTML = `<span style="color:#4ade80;">✔ สำเร็จ: เข้าหมวด ${result.category_result}</span>`;
+                } else {
+                    statusDiv.innerHTML = `<span style="color:#f87171;">❌ ล้มเหลว: ${result.detail || "เกิดข้อผิดพลาด"}</span>`;
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `<span style="color:#f87171;">❌ ไม่สามารถติดต่อ Server ได้: ${error.message}</span>`;
+            }
+        });
+    </script>
+</body>
+
+</html>
